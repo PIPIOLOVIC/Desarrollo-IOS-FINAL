@@ -93,9 +93,10 @@ public final class Colector {
         }
 
         long t2 = System.nanoTime();
+        int descartadas = lugares.size() - estaciones.size();
         ResultadoActualizacion r;
         try {
-            r = CargaCne.guardar(estaciones, LocalDate.now(Config.zona()));
+            r = CargaCne.guardar(estaciones, LocalDate.now(Config.zona()), origen, descartadas);
         } catch (SQLException e) {
             LOG.log(Level.SEVERE, "[Colector] Falló la carga en la base de datos", e);
             throw error("Falló la carga en la base de datos (SQLState " + e.getSQLState() + "): " + e.getMessage());
@@ -106,7 +107,7 @@ public final class Colector {
         long t3 = System.nanoTime();
         LOG.info(String.format(Locale.ROOT,
                 "[Colector] origen=%s descarga=%.1fs parseo=%.1fs carga=%.1fs estaciones=%d precios=%d descartadas=%d",
-                origen, seg(t0, t1), seg(t1, t2), seg(t2, t3), r.estaciones(), r.precios(), lugares.size() - r.estaciones()));
+                origen, seg(t0, t1), seg(t1, t2), seg(t2, t3), r.estaciones(), r.precios(), descartadas));
         return r;
     }
 

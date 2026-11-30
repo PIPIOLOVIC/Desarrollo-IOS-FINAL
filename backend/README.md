@@ -30,7 +30,7 @@ http://localhost:8080/api/salud
 ## Configuración (base de datos)
 
 1. Copia `config.example.properties` a `src/main/resources/config.properties` (ignorado por Git) y llena `db.host`, `db.user`, `db.password` (TiDB Cloud: `db.port=4000`, `db.ssl=true`), `admin.token` y los datos de tu gasolinera (`mi.lat`, `mi.lng`, `mi.permiso`).
-2. Corre `schema.sql` en la consola SQL de TiDB para crear `estacion`, `precio` y `mi_precio`.
+2. Corre `schema.sql` en la consola SQL de TiDB para crear las 5 tablas: `combustible` (catálogo), `estacion`, `precio`, `mi_precio` y `carga_cne` (bitácora del colector). Si tu base se creó antes de que existiera `combustible`, vuelve a correr `schema.sql` (solo crea lo que falta) y luego, una vez, los dos `ALTER TABLE` comentados al final. **Hazlo antes de desplegar este código:** sin `carga_cne`, cada carga del colector falla y se revierte.
 
 Sin `db.host` (ni `db.url`) la API usa los datos de ejemplo. En código, la conexión se abre con `Db.abrir()` (paquete `config`); si falla, lanza un error claro sin host, usuario ni contraseña.
 
@@ -46,9 +46,9 @@ Corre las pruebas de siempre y además las `*IT` contra TiDB, con tu `config.pro
 
 | Prueba | Qué revisa |
 |---|---|
-| `BaseDeDatosIT` | Conexión, columnas del esquema, que haya datos de la CNE de los últimos 7 días, precios en 15–40 $/L, sin duplicados ni huérfanos, mi gasolinera fuera de la competencia y estaciones dentro de `cne.radio.km` |
+| `BaseDeDatosIT` | Conexión, columnas de las 5 tablas, catálogo de combustibles completo y sin claves huérfanas, que haya datos de la CNE de los últimos 7 días, precios en 15–40 $/L, sin duplicados ni huérfanos, mi gasolinera fuera de la competencia y estaciones dentro de `cne.radio.km` |
 | `JdbcDaoIT` | Estaciones del rectángulo con su precio más reciente, `actualizado`, y crear/corregir mis precios (redondeo, fecha, 404) |
-| `CargaCneIT` | El colector guarda, no duplica al cargar dos veces el mismo día y guarda historial por fecha |
+| `CargaCneIT` | El colector guarda, registra la corrida en `carga_cne`, no duplica al cargar dos veces el mismo día y guarda historial por fecha |
 | `ApiRealIT` | Los endpoints de punta a punta: orden y radio de `/competencia`, que `/resumen` cuadre con ella, mis-precios y el token de admin |
 | `CneDescargaIT` | Descarga la CNE real y revisa que el formato no haya cambiado y que mi gasolinera siga apareciendo |
 
@@ -91,7 +91,7 @@ Qué hace `POST /api/admin/actualizar`:
 1. Descarga los dos archivos (unos 3 MB cada uno, de 10 a 40 s). Si la descarga falla, usa el respaldo: `cne.archivo.places` / `cne.archivo.prices` si están configurados, o la copia incluida en la WAR (`src/main/resources/cne/*.xml.gz`, del 23 nov 2026).
 2. Une estaciones y precios por `place_id` y mapea `regular` → `magna`.
 3. Se queda con las estaciones a `cne.radio.km` (100 km) o menos de `mi.lat`/`mi.lng`, sin la propia (`mi.permiso`), y descarta precios fuera de 15–40 $/L (errores de captura).
-4. Guarda en una transacción: `estacion` por permiso (`INSERT ... ON DUPLICATE KEY UPDATE`, con `actualizado = NOW()`) y una fila de `precio` por estación, combustible y día (historial). Correrlo dos veces el mismo día actualiza el precio de ese día; no duplica.
+4. Guarda en una transacción: `estacion` por permiso (`INSERT ... ON DUPLICATE KEY UPDATE`, con `actualizado = NOW()`) y una fila de `precio` por estación, combustible y día (historial). Correrlo dos veces el mismo día actualiza el precio de ese día; no duplica. En la misma transacción agrega una fila a `carga_cne` con la fecha, el origen (`descarga` o `archivo`) y cuántas estaciones, precios y descartadas hubo.
 5. Responde `{"estaciones": n, "precios": n}` y deja en el log de Tomcat una línea `[Colector] origen=... descarga=...s parseo=...s carga=...s ...`.
 
 Reglas:
@@ -112,6 +112,7 @@ Para revisar la carga en la consola de TiDB:
 ```sql
 SELECT COUNT(*) FROM estacion;
 SELECT fecha, combustible, COUNT(*), ROUND(AVG(precio), 2) FROM precio GROUP BY fecha, combustible;
+SELECT * FROM carga_cne ORDER BY creado DESC LIMIT 5;
 ```
 
 ### Corrida diaria automática

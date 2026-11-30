@@ -52,6 +52,18 @@ class BaseDeDatosIT {
                 Set.of("id", "estacion_id", "combustible", "precio", "fecha")), "precio: " + columnas.get("precio"));
         assertTrue(columnas.getOrDefault("mi_precio", Set.of()).containsAll(
                 Set.of("id", "combustible", "precio", "fecha")), "mi_precio: " + columnas.get("mi_precio"));
+        assertTrue(columnas.getOrDefault("combustible", Set.of()).containsAll(
+                Set.of("clave", "nombre", "clave_cne")), "combustible: " + columnas.get("combustible"));
+        assertTrue(columnas.getOrDefault("carga_cne", Set.of()).containsAll(
+                Set.of("id", "creado", "fecha", "origen", "estaciones", "precios", "descartadas")), "carga_cne: " + columnas.get("carga_cne"));
+    }
+
+    @Test
+    void catalogoDeCombustibles() throws Exception {
+        assertEquals(3, contar("SELECT COUNT(*) FROM combustible"));
+        assertEquals(3, contar("SELECT COUNT(*) FROM combustible WHERE clave IN ('magna', 'premium', 'diesel')"));
+        assertEquals(0, contar("SELECT COUNT(*) FROM precio p LEFT JOIN combustible c ON c.clave = p.combustible WHERE c.clave IS NULL"));
+        assertEquals(0, contar("SELECT COUNT(*) FROM mi_precio m LEFT JOIN combustible c ON c.clave = m.combustible WHERE c.clave IS NULL"));
     }
 
     @Test
