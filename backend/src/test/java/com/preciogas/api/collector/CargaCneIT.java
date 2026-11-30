@@ -46,6 +46,7 @@ class CargaCneIT {
     private static void limpiar() throws Exception {
         BdPrueba.ejecutar("DELETE FROM precio WHERE estacion_id IN (SELECT id FROM estacion WHERE permiso LIKE 'PRUEBA/JUNIT/%')");
         BdPrueba.ejecutar("DELETE FROM estacion WHERE permiso LIKE 'PRUEBA/JUNIT/%'");
+        BdPrueba.ejecutar("DELETE FROM carga_cne WHERE origen = 'prueba'");
     }
 
     private static Estacion estacion(String nombre, Map<String, Double> precios) {
@@ -64,13 +65,15 @@ class CargaCneIT {
     @Test
     void guardaEstacionYPrecios() throws Exception {
         ResultadoActualizacion r = CargaCne.guardar(
-                List.of(estacion("ESTACION DE PRUEBA", Map.of("magna", 20.0, "premium", 25.555))), DIA_1);
+                List.of(estacion("ESTACION DE PRUEBA", Map.of("magna", 20.0, "premium", 25.555))), DIA_1, "prueba", 0);
 
         assertEquals(1, r.estaciones());
         assertEquals(2, r.precios());
         assertEquals(1, contar("SELECT COUNT(*) FROM estacion WHERE permiso = ?", PERMISO));
         assertEquals(2, preciosDePrueba());
         assertEquals(25.56, precio("premium", DIA_1), 0.0001, "El precio se guarda con 2 decimales");
+        assertEquals(1, contar("SELECT COUNT(*) FROM carga_cne WHERE origen = 'prueba' AND fecha = ? "
+                + "AND estaciones = 1 AND precios = 2 AND descartadas = 0", DIA_1), "La corrida queda en la bitácora");
         try (Connection c = com.preciogas.api.config.Db.abrir();
              PreparedStatement ps = c.prepareStatement("SELECT nombre, latitud, longitud FROM estacion WHERE permiso = ?")) {
             ps.setString(1, PERMISO);
@@ -85,8 +88,8 @@ class CargaCneIT {
 
     @Test
     void cargarDosVecesElMismoDiaNoDuplicaYActualiza() throws Exception {
-        CargaCne.guardar(List.of(estacion("NOMBRE VIEJO", Map.of("magna", 20.0, "diesel", 22.0))), DIA_1);
-        CargaCne.guardar(List.of(estacion("NOMBRE NUEVO", Map.of("magna", 21.0, "diesel", 22.0))), DIA_1);
+        CargaCne.guardar(List.of(estacion("NOMBRE VIEJO", Map.of("magna", 20.0, "diesel", 22.0))), DIA_1, "prueba", 0);
+        CargaCne.guardar(List.of(estacion("NOMBRE NUEVO", Map.of("magna", 21.0, "diesel", 22.0))), DIA_1, "prueba", 0);
 
         assertEquals(1, contar("SELECT COUNT(*) FROM estacion WHERE permiso = ?", PERMISO));
         assertEquals(1, contar("SELECT COUNT(*) FROM estacion WHERE permiso = ? AND nombre = 'NOMBRE NUEVO'", PERMISO));
@@ -96,8 +99,8 @@ class CargaCneIT {
 
     @Test
     void otroDiaAgregaHistorial() throws Exception {
-        CargaCne.guardar(List.of(estacion("ESTACION DE PRUEBA", Map.of("magna", 20.0))), DIA_1);
-        CargaCne.guardar(List.of(estacion("ESTACION DE PRUEBA", Map.of("magna", 20.5))), DIA_2);
+        CargaCne.guardar(List.of(estacion("ESTACION DE PRUEBA", Map.of("magna", 20.0))), DIA_1, "prueba", 0);
+        CargaCne.guardar(List.of(estacion("ESTACION DE PRUEBA", Map.of("magna", 20.5))), DIA_2, "prueba", 0);
 
         assertEquals(2, preciosDePrueba());
         assertEquals(20.0, precio("magna", DIA_1), 0.0001);

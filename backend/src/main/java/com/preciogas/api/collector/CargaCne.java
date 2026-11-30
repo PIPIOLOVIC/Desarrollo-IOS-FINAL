@@ -21,6 +21,7 @@ import java.util.Map;
  * - estacion: inserta o actualiza por permiso (único) y marca actualizado = NOW().
  * - precio: una fila por estación, combustible y fecha (historial); si se corre dos veces
  *   el mismo día, se actualiza el precio de ese día en lugar de duplicarlo.
+ * - carga_cne: una fila con el resumen de la corrida (si algo falla, el rollback la quita también).
  */
 final class CargaCne {
 
@@ -34,10 +35,18 @@ final class CargaCne {
             "INSERT INTO precio (estacion_id, combustible, precio, fecha) VALUES (?, ?, ?, ?) "
             + "ON DUPLICATE KEY UPDATE precio = VALUES(precio)";
 
+    private static final String BITACORA =
+            "INSERT INTO carga_cne (fecha, origen, estaciones, precios, descartadas) VALUES (?, ?, ?, ?, ?)";
+
     private CargaCne() {
     }
 
-    static ResultadoActualizacion guardar(List<Estacion> estaciones, LocalDate fecha) throws SQLException {
+    /**
+     * @param origen      "descarga" o "archivo" (de dónde salieron los datos)
+     * @param descartadas estaciones del archivo que no pasaron los filtros
+     */
+    static ResultadoActualizacion guardar(List<Estacion> estaciones, LocalDate fecha, String origen, int descartadas)
+            throws SQLException {
         try (Connection c = Db.abrir()) {
             c.setAutoCommit(false);
             try {
@@ -72,6 +81,15 @@ final class CargaCne {
                         }
                     }
                     ps.executeBatch();
+                }
+
+                try (PreparedStatement ps = c.prepareStatement(BITACORA)) {
+                    ps.setDate(1, Date.valueOf(fecha));
+                    ps.setString(2, origen);
+                    ps.setInt(3, estaciones.size());
+                    ps.setInt(4, precios);
+                    ps.setInt(5, descartadas);
+                    ps.executeUpdate();
                 }
                 c.commit();
                 return new ResultadoActualizacion(estaciones.size(), precios);
