@@ -10,17 +10,14 @@ private struct PuntoSemana: Identifiable {
 struct ResumenView: View {
     @Bindable var viewModel: ResumenViewModel
 
-    private var serieSemanalEjemplo: [PuntoSemana] {
-        let base = viewModel.resumen?.promedio ?? 23.70
-        return [
-            PuntoSemana(dia: "Lun", precio: base - 0.12),
-            PuntoSemana(dia: "Mar", precio: base - 0.08),
-            PuntoSemana(dia: "Mié", precio: base - 0.04),
-            PuntoSemana(dia: "Jue", precio: base + 0.03),
-            PuntoSemana(dia: "Vie", precio: base + 0.05),
-            PuntoSemana(dia: "Sáb", precio: base - 0.02),
-            PuntoSemana(dia: "Dom", precio: base)
-        ]
+    private var serieSemanal: [PuntoSemana] {
+        (viewModel.resumen?.historial ?? []).map { p in
+            // "2026-11-30" -> "30/11"
+            PuntoSemana(
+                dia: "\(p.fecha.suffix(2))/\(p.fecha.dropFirst(5).prefix(2))",
+                precio: p.promedio
+            )
+        }
     }
 
     var body: some View {
@@ -99,31 +96,38 @@ struct ResumenView: View {
                                     .stroke(AppTheme.secundario, lineWidth: 1)
                             )
 
-                        Chart(serieSemanalEjemplo) { punto in
-                            AreaMark(
-                                x: .value("Día", punto.dia),
-                                y: .value("Precio", punto.precio)
-                            )
-                            .foregroundStyle(AppTheme.principal.opacity(0.12))
-                            .interpolationMethod(.catmullRom)
+                        if serieSemanal.count >= 2 {
+                            Chart(serieSemanal) { punto in
+                                AreaMark(
+                                    x: .value("Día", punto.dia),
+                                    y: .value("Precio", punto.precio)
+                                )
+                                .foregroundStyle(AppTheme.principal.opacity(0.12))
+                                .interpolationMethod(.catmullRom)
 
-                            LineMark(
-                                x: .value("Día", punto.dia),
-                                y: .value("Precio", punto.precio)
-                            )
-                            .foregroundStyle(AppTheme.principal)
-                            .lineStyle(StrokeStyle(lineWidth: 2.5))
-                            .interpolationMethod(.catmullRom)
+                                LineMark(
+                                    x: .value("Día", punto.dia),
+                                    y: .value("Precio", punto.precio)
+                                )
+                                .foregroundStyle(AppTheme.principal)
+                                .lineStyle(StrokeStyle(lineWidth: 2.5))
+                                .interpolationMethod(.catmullRom)
 
-                            PointMark(
-                                x: .value("Día", punto.dia),
-                                y: .value("Precio", punto.precio)
-                            )
-                            .foregroundStyle(AppTheme.principal)
+                                PointMark(
+                                    x: .value("Día", punto.dia),
+                                    y: .value("Precio", punto.precio)
+                                )
+                                .foregroundStyle(AppTheme.principal)
+                            }
+                            .chartYScale(domain: .automatic(includesZero: false))
+                            .frame(height: 210)
+                            .padding(AppTheme.Spacing.md)
+                        } else {
+                            Text("Aún no hay días suficientes para la gráfica")
+                                .font(.footnote)
+                                .foregroundStyle(AppTheme.secundario)
+                                .padding()
                         }
-                        .chartYScale(domain: .automatic(includesZero: false))
-                        .frame(height: 210)
-                        .padding(AppTheme.Spacing.md)
                     }
 
                     // Pie informativo centrado

@@ -8,4 +8,10 @@ struct ResumenDTO: Codable, Hashable, Sendable {
     let miPrecio: Double?
     let diferencia: Double?
     let estaciones: Int
+    var historial: [PuntoHistorialDTO]? = nil
+}
+
+struct PuntoHistorialDTO: Codable, Hashable, Sendable {
+    let fecha: String
+    let promedio: Double
 }
