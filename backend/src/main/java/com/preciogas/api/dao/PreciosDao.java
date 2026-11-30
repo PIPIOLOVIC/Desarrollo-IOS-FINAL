@@ -3,6 +3,7 @@ package com.preciogas.api.dao;
 import com.preciogas.api.model.Estacion;
 import com.preciogas.api.model.MiPrecio;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,4 +31,13 @@ public interface PreciosDao {
 
     /** Nombre de la fuente de datos, para /salud. */
     String fuente();
+
+    /** Un precio de la CNE de un día, con la ubicación de su estación. */
+    record PrecioDia(LocalDate fecha, double lat, double lng, double precio) {
+    }
+
+    /** Precios de la competencia de un combustible desde esa fecha (historial). Sin base no hay historial. */
+    default List<PrecioDia> preciosDesde(String combustible, LocalDate desde) {
+        return List.of();
+    }
 }

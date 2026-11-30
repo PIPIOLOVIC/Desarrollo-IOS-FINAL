@@ -124,6 +124,14 @@ class ApiRealIT extends JerseyTest {
             assertEquals(Math.round(suma / zona.size() * 100) / 100.0, r.get("promedio").asDouble(), 0.006, c);
             assertEquals(min, r.get("minimo").asDouble(), 0.0001, c);
             assertEquals(max, r.get("maximo").asDouble(), 0.0001, c);
+            JsonNode h = r.get("historial");
+            assertTrue(h.isArray() && h.size() <= 7, c + " historial: " + h);
+            for (int i = 0; i < h.size(); i++) {
+                assertTrue(h.get(i).get("fecha").asText().matches("\\d{4}-\\d{2}-\\d{2}"), c + " fecha ISO: " + h.get(i));
+                assertTrue(h.get(i).get("promedio").isNumber(), c);
+                assertTrue(i == 0 || h.get(i).get("fecha").asText().compareTo(h.get(i - 1).get("fecha").asText()) > 0,
+                        c + " historial en orden: " + h);
+            }
             if (!r.get("miPrecio").isNull()) {
                 double esperada = Math.round((r.get("miPrecio").asDouble() - r.get("promedio").asDouble()) * 100) / 100.0;
                 assertEquals(esperada, r.get("diferencia").asDouble(), 0.006, c);

@@ -113,6 +113,8 @@ Para revisar la carga en la consola de TiDB:
 SELECT COUNT(*) FROM estacion;
 SELECT fecha, combustible, COUNT(*), ROUND(AVG(precio), 2) FROM precio GROUP BY fecha, combustible;
 SELECT * FROM carga_cne ORDER BY creado DESC LIMIT 5;
+-- Las filas con origen = 'demo' son días de demostración cargados con demo-historial.sql (no son de la CNE);
+-- ese archivo dice cómo quitarlos.
 ```
 
 ### Corrida diaria automática
@@ -129,7 +131,7 @@ Base `http://<host>:8080/api`, JSON UTF-8, fechas ISO 8601, precios en pesos por
 |---|---|---|
 | GET | `/salud` | Comprueba que la API está viva y qué fuente usa (`ejemplo` o `bd`) |
 | GET | `/competencia?lat=&lng=&radio=&combustible=` | Estaciones cercanas ordenadas por distancia. Todo opcional: sin lat/lng usa mi gasolinera, radio 5 km, sin combustible trae todos los precios |
-| GET | `/resumen?combustible=magna` | Promedio, mínimo, máximo de la zona (5 km) y diferencia de mi precio contra el promedio (negativo = más barato) |
+| GET | `/resumen?combustible=magna` | Promedio, mínimo, máximo de la zona (5 km), diferencia de mi precio contra el promedio (negativo = más barato) e `historial`: promedio de la zona por día de los últimos 7 días con datos (para la gráfica) |
 | GET | `/mis-precios` | Mis precios, del más reciente al más antiguo |
 | POST | `/mis-precios` | Cuerpo `{"combustible":"magna","precio":23.50}` → 201 con el registro |
 | PUT | `/mis-precios/{id}` | Cuerpo `{"precio":23.60}` → 200 con el registro, 404 si no existe |

@@ -82,6 +82,22 @@ class PreciosServiceTest {
         assertEquals(0, r.estaciones());
     }
 
+    @Test
+    void historialPromediaPorDiaSoloDentroDelRadioYSinDiasViejos() {
+        LocalDate hoy = LocalDate.now(com.preciogas.api.config.Config.zona());
+        FakeDao dao = new FakeDao(List.of());
+        dao.historial.addAll(List.of(
+                new PreciosDao.PrecioDia(hoy, 20.905, -101.30, 23.00),
+                new PreciosDao.PrecioDia(hoy, 20.91, -101.30, 24.00),
+                new PreciosDao.PrecioDia(hoy, 20.95, -101.30, 30.00),                 // ~5.6 km: fuera
+                new PreciosDao.PrecioDia(hoy.minusDays(2), 20.905, -101.30, 22.55),
+                new PreciosDao.PrecioDia(hoy.minusDays(7), 20.905, -101.30, 21.00)));  // más de 7 días
+
+        List<Resumen.Punto> h = new PreciosService(dao).resumen("magna").historial();
+
+        assertEquals(List.of(new Resumen.Punto(hoy.minusDays(2), 22.55), new Resumen.Punto(hoy, 23.50)), h);
+    }
+
     private static Estacion est(long id, double lat, double lng, Map<String, Double> precios) {
         return new Estacion(id, "P" + id, "E" + id, "M", lat, lng, "X", null, precios);
     }
@@ -90,6 +106,7 @@ class PreciosServiceTest {
     private static final class FakeDao implements PreciosDao {
         final List<Estacion> estaciones;
         final List<MiPrecio> misPrecios = new ArrayList<>();
+        final List<PrecioDia> historial = new ArrayList<>();
 
         FakeDao(List<Estacion> estaciones) {
             this.estaciones = estaciones;
@@ -130,6 +147,11 @@ class PreciosServiceTest {
         @Override
         public String fuente() {
             return "prueba";
+        }
+
+        @Override
+        public List<PrecioDia> preciosDesde(String combustible, LocalDate desde) {
+            return historial.stream().filter(p -> !p.fecha().isBefore(desde)).toList();
         }
     }
 }
