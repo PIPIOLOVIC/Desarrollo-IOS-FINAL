@@ -8,19 +8,11 @@ struct MiGasolineraView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
                 HStack(spacing: AppTheme.Spacing.md) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: AppTheme.Radius.iconBox, style: .continuous)
-                            .stroke(
-                                AppTheme.secundario,
-                                style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])
-                            )
-                            .frame(width: 64, height: 64)
-
-                        Text("LOGO\nPENDIENTE")
-                            .font(.system(size: 10, weight: .semibold))
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(AppTheme.secundario)
-                    }
+                    Image("LogoPrecioGas")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.iconBox, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Estación Reforma")
