@@ -145,6 +145,27 @@ public class JdbcDao implements PreciosDao {
         return "bd";
     }
 
+    @Override
+    public List<PrecioDia> preciosDesde(String combustible, LocalDate desde) {
+        List<PrecioDia> lista = new ArrayList<>();
+        try (Connection c = Db.abrir();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT p.fecha, e.latitud, e.longitud, p.precio FROM precio p "
+                     + "JOIN estacion e ON e.id = p.estacion_id WHERE p.combustible = ? AND p.fecha >= ?")) {
+            ps.setString(1, combustible);
+            ps.setDate(2, Date.valueOf(desde));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new PrecioDia(rs.getDate(1).toLocalDate(), rs.getDouble(2), rs.getDouble(3),
+                            rs.getBigDecimal(4).doubleValue()));
+                }
+            }
+        } catch (SQLException e) {
+            throw falla(e);
+        }
+        return lista;
+    }
+
     private static List<MiPrecio> leer(PreparedStatement ps) throws SQLException {
         List<MiPrecio> lista = new ArrayList<>();
         try (ResultSet rs = ps.executeQuery()) {

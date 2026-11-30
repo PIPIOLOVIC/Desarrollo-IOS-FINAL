@@ -6,9 +6,12 @@ import com.preciogas.api.model.Competencia;
 import com.preciogas.api.model.Estacion;
 import com.preciogas.api.model.MiPrecio;
 import com.preciogas.api.model.Resumen;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.DoubleSummaryStatistics;
 import java.util.List;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /** Lógica de /competencia y /resumen. */
 public class PreciosService {
@@ -59,7 +62,20 @@ public class PreciosService {
         Double miPrecio = dao.miPrecioActual(combustible).map(MiPrecio::precio).orElse(null);
         Double diferencia = (miPrecio == null || promedio == null) ? null : redondear(miPrecio - promedio);
 
-        return new Resumen(combustible, promedio, minimo, maximo, miPrecio, diferencia, (int) stats.getCount());
+        return new Resumen(combustible, promedio, minimo, maximo, miPrecio, diferencia, (int) stats.getCount(),
+                historial(combustible));
+    }
+
+    /** Promedio por día de los últimos 7 días, con las estaciones del mismo radio que el resumen. */
+    List<Resumen.Punto> historial(String combustible) {
+        LocalDate desde = LocalDate.now(Config.zona()).minusDays(6);
+        return dao.preciosDesde(combustible, desde).stream()
+                .filter(p -> haversineKm(Config.miLat(), Config.miLng(), p.lat(), p.lng()) <= Config.radioPorOmision())
+                .collect(Collectors.groupingBy(PreciosDao.PrecioDia::fecha, TreeMap::new,
+                        Collectors.averagingDouble(PreciosDao.PrecioDia::precio)))
+                .entrySet().stream()
+                .map(d -> new Resumen.Punto(d.getKey(), redondear(d.getValue())))
+                .toList();
     }
 
     public static double haversineKm(double lat1, double lng1, double lat2, double lng2) {

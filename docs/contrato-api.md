@@ -50,6 +50,8 @@ GET /competencia?lat=20.90&lng=-101.30&radio=5&combustible=magna
 
 Promedio, mínimo y máximo de las estaciones a 5 km de nuestra gasolinera. Nuestra propia estación no entra al promedio. `diferencia` = mi precio menos el promedio (negativo = estoy más barato). Si `combustible` falta, se usa `magna`. Si no hay datos, los números vienen en `null`.
 
+`historial` (agregado el 30 nov, opcional para la app): promedio de la misma zona por día, de los últimos 7 días que tienen datos en la base, del más antiguo al más reciente. Solo hay un punto por cada día que corrió el colector; si no hay, viene `[]`.
+
 ```json
 {
   "combustible": "magna",
@@ -58,7 +60,11 @@ Promedio, mínimo y máximo de las estaciones a 5 km de nuestra gasolinera. Nues
   "maximo": 24.60,
   "miPrecio": 23.50,
   "diferencia": -0.20,
-  "estaciones": 12
+  "estaciones": 12,
+  "historial": [
+    { "fecha": "2026-11-29", "promedio": 23.66 },
+    { "fecha": "2026-11-30", "promedio": 23.70 }
+  ]
 }
 ```
 
