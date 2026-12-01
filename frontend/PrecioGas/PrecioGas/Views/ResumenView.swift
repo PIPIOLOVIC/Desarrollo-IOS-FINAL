@@ -10,14 +10,37 @@ private struct PuntoSemana: Identifiable {
 struct ResumenView: View {
     @Bindable var viewModel: ResumenViewModel
 
+    private static let fechaAPI: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private static let diaCorto: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "es_MX")
+        f.dateFormat = "EEE"
+        return f
+    }()
+
+    /// Historial de /resumen. La API manda a lo más 7 días seguidos, así que el día de la semana no se repite.
     private var serieSemanal: [PuntoSemana] {
         (viewModel.resumen?.historial ?? []).map { p in
-            // "2026-11-30" -> "30/11"
-            PuntoSemana(
-                dia: "\(p.fecha.suffix(2))/\(p.fecha.dropFirst(5).prefix(2))",
-                precio: p.promedio
-            )
+            // "2026-11-30" -> "Lun"
+            let dia = Self.fechaAPI.date(from: p.fecha)
+                .map { Self.diaCorto.string(from: $0).replacingOccurrences(of: ".", with: "").capitalized }
+                ?? String(p.fecha.suffix(5))
+            return PuntoSemana(dia: dia, precio: p.promedio)
         }
+    }
+
+    /// Eje Y ajustado a los datos: los precios varían centavos y desde 0 se verían como una línea plana.
+    private var rangoY: ClosedRange<Double> {
+        let precios = serieSemanal.map(\.precio)
+        guard let bajo = precios.min(), let alto = precios.max() else { return 0...1 }
+        let margen = Swift.max(0.05, (alto - bajo) * 0.2)
+        return (bajo - margen)...(alto + margen)
     }
 
     var body: some View {
@@ -98,9 +121,11 @@ struct ResumenView: View {
 
                         if serieSemanal.count >= 2 {
                             Chart(serieSemanal) { punto in
+                                // El relleno parte del fondo del eje, no de 0 (si no, el eje incluye el 0).
                                 AreaMark(
                                     x: .value("Día", punto.dia),
-                                    y: .value("Precio", punto.precio)
+                                    yStart: .value("Base", rangoY.lowerBound),
+                                    yEnd: .value("Precio", punto.precio)
                                 )
                                 .foregroundStyle(AppTheme.principal.opacity(0.12))
                                 .interpolationMethod(.catmullRom)
@@ -119,7 +144,22 @@ struct ResumenView: View {
                                 )
                                 .foregroundStyle(AppTheme.principal)
                             }
-                            .chartYScale(domain: .automatic(includesZero: false))
+                            .chartYScale(domain: rangoY)
+                            .chartYAxis {
+                                AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { valor in
+                                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [4, 4]))
+                                    AxisValueLabel {
+                                        if let precio = valor.as(Double.self) {
+                                            Text(String(format: "$%.2f", precio))
+                                        }
+                                    }
+                                }
+                            }
+                            .chartXAxis {
+                                AxisMarks { _ in
+                                    AxisValueLabel()
+                                }
+                            }
                             .frame(height: 210)
                             .padding(AppTheme.Spacing.md)
                         } else {
